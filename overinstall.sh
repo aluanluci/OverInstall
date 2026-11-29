@@ -8,8 +8,13 @@ yellow="\033[33m";
 bold="\033[1m";
 def="\033[0;0m";
 
+version="1.0.4";
+
 #Utils Vars
-name="$green$bold\n\tOverinstall v1.0.3 | Bash Version\n\n$def";
+function name
+{
+    printf "$green$bold\n\tOverinstall v$version | Bash Version\n\n$def"
+}
 error_io="$red$bold\nError: Invalid option\n$def\n"
 
 function Overinstall
@@ -28,14 +33,14 @@ function Overinstall
 
         cp $apk_path "$tmp_path/base.apk"
 
-        echo "#!/system/bin/sh" > "$tmp_path/script.sh"
-        echo "until [ \"\$(getprop sys.boot_completed)\" = 1 ];do sleep 3;done;until [ -d \"/sdcard/Android\" ];do sleep 1;done;grep \"$package\" /proc/mounts | while read -r l; do echo \$l | cut -d \" \" -f 2 | sed \"s/apk.*/apk/\" | xargs -r umount -l; done;chmod 644 $tmp_path/base.apk;chown system:system $tmp_path/base.apk;chcon u:object_r:apk_data_file:s0 \"$tmp_path/base.apk\";mount -o bind \"$tmp_path/base.apk\" \"$base\";am force-stop \"$package\";" >> $tmp_path/script.sh || return 1
-        
-        chmod +x $tmp_path/script.sh || return 1
+        echo "#!/system/bin/sh" > "$tmp_path/$package.sh"
+        echo "until [ \"\$(getprop sys.boot_completed)\" = 1 ];do sleep 3;done;until [ -d \"/sdcard/Android\" ];do sleep 1;done;grep \"$package\" /proc/mounts | while read -r l; do echo \$l | cut -d \" \" -f 2 | sed \"s/apk.*/apk/\" | xargs -r umount -l; done;chmod 644 $tmp_path/base.apk;chown system:system $tmp_path/base.apk;chcon u:object_r:apk_data_file:s0 \"$tmp_path/base.apk\";mount -o bind \"$tmp_path/base.apk\" \"$base\";am force-stop \"$package\";" >> $tmp_path/$package.sh || return 1
 
-        cp -f $tmp_path/script.sh /data/adb/service.d/$package.sh || return 1
+        chmod +x $tmp_path/package.sh || return 1
 
-        su --mount-master -c $tmp_path/script.sh
+        cp -f $tmp_path/package.sh /data/adb/service.d/ || return 1
+
+        su --mount-master -c $tmp_path/$package.sh
         return 0
     else
         printf "$red$bold\nPlease specify package name and apk path, use -h option to get help$def\n\n"
@@ -49,7 +54,7 @@ function Setup
     pl=$(pm list packages -$1 | sed "s/package://");
     c=0;
     declare -a options
-
+    printf "$red$bold\r[$(printf '%02d' $c)]$def Exit\n"
     for i in $pl;
     do
         ((c+=1));
@@ -59,15 +64,20 @@ function Setup
     printf "$yellow$bold\nSelect a package from list: $def"
     read p
 
-    if [[ $p == "" ]] || (( $p > $c )) || [[ $p =~ [a-zA-Z] ]] 
+    if [[ $p == "" ]] || (( $p > $c )) || [[ $p =~ [a-zA-Z] ]]
     then
-        printf "$error_io"
+        printf "$red$error_io\n$yellowPress Enter to try again."
+	read
+	Setup $1 $2
         return 1
+    elif [[ $p == 0 ]] || [[ $p == "00" ]]
+    then
+	exit 0
     fi
-    
+
     package_name=${options[$(printf "%0d" $p)]}
     printf "$bold$green\n[*] Package:$def $package_name\n\n"
-    
+
     options=("Local$bold src/$def directory" "Custom path")
     c=0
 
@@ -109,6 +119,7 @@ function Setup
 
             else
                 printf "$red$bold\nError: src/ directory does not exist\n$def"
+                Main
                 return 1
             fi
         ;;
@@ -138,7 +149,7 @@ function Setup
 
 function Main
 {
-    printf "$name";
+    name
 
     options=("Normal App" "$red\aSystem App$def");
     c=0;
@@ -152,7 +163,9 @@ function Main
     read p;
     if (( $p > $c )) || [[ $p =~ [a-zA-Z] ]] || [[ $p == "" ]]
     then
-        printf "$error_io"
+        printf "$red$error_io$def$yellow\nPress Enter to try again\n"
+	read
+	Main
         return 1
     else
         case $p in
@@ -161,6 +174,9 @@ function Main
             ;;
             "2")
                 Setup 's' "System";
+            ;;
+            "0")
+                exit 0
             ;;
             *)
                 printf "$error_io"
@@ -187,7 +203,7 @@ function Help
         "")
         if [[ $(whoami) != "root" ]]
         then
-            printf "$red$bold\nPlease run as root\n"
+            printf "$red$bold\nPlease run as root\n\n"
             exit 1
         else
             Main;
@@ -199,7 +215,7 @@ function Help
         '--overinstall' | '-i')
         if [[ $(whoami) != "root" ]]
         then
-            printf "$red$bold\nPlease run as root\n"
+            printf "$red$bold\nPlease run as root\n\n"
             exit 1
         else
             Overinstall $2 $3;
