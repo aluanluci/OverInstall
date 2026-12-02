@@ -36,9 +36,9 @@ function Overinstall
         echo "#!/system/bin/sh" > "$tmp_path/$package.sh"
         echo "until [ \"\$(getprop sys.boot_completed)\" = 1 ];do sleep 3;done;until [ -d \"/sdcard/Android\" ];do sleep 1;done;grep \"$package\" /proc/mounts | while read -r l; do echo \$l | cut -d \" \" -f 2 | sed \"s/apk.*/apk/\" | xargs -r umount -l; done;chmod 644 $tmp_path/base.apk;chown system:system $tmp_path/base.apk;chcon u:object_r:apk_data_file:s0 \"$tmp_path/base.apk\";mount -o bind \"$tmp_path/base.apk\" \"$base\";am force-stop \"$package\";" >> $tmp_path/$package.sh || return 1
 
-        chmod +x $tmp_path/package.sh || return 1
+        chmod +x $tmp_path/$package.sh || return 1
 
-        cp -f $tmp_path/package.sh /data/adb/service.d/ || return 1
+        cp -f $tmp_path/$package.sh /data/adb/service.d/ || return 1
 
         su --mount-master -c $tmp_path/$package.sh
         return 0
@@ -54,7 +54,7 @@ function Setup
     pl=$(pm list packages -$1 | sed "s/package://");
     c=0;
     declare -a options
-    printf "$red$bold\r[$(printf '%02d' $c)]$def Exit\n"
+    printf "$red$bold\r[$(printf '%02d' $c)]$def Back\n"
     for i in $pl;
     do
         ((c+=1));
@@ -72,7 +72,7 @@ function Setup
         return 1
     elif [[ $p == 0 ]] || [[ $p == "00" ]]
     then
-	exit 0
+        Main
     fi
 
     package_name=${options[$(printf "%0d" $p)]}
